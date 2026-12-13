@@ -4,8 +4,6 @@ Dockerfile
 docker-compose.yml
 media/
 staticfiles/
-**/migrations/*
-!**/migrations/__init__.py
 proposals/
 **/__pycache__/
 *.pyc
