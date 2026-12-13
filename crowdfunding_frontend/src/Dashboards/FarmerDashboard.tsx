@@ -76,7 +76,7 @@ export default function FarmerDashboard() {
             setActiveItem={setActiveItem}
             full_name={userKYC.full_name}
             initial={initials}
-            role={userKYC.role}
+            role={userKYC.role ?? kycData.role ?? 'Farmer'}
             onCollapse={handleSidebarCollapse}
           />
         </div>

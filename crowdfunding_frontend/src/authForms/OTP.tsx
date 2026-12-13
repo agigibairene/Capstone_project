@@ -140,6 +140,7 @@ export default function OTPLogin({ length = 5}: OTPLoginProps) {
         headers: {
           'Content-Type': 'application/json',
         },
+        credentials: 'include',
         body: JSON.stringify({
           username: username,
           otp_code: otpValue
@@ -167,11 +168,10 @@ export default function OTPLogin({ length = 5}: OTPLoginProps) {
       const data = await response.json();
 
       if (response.ok && data.success) {
-        if (data.access && data.refresh && data.user) {
+        if (data.access && data.user) {
           dispatch(setAuthTokens({
             user: data.user,
             access: data.access,
-            refresh: data.refresh
           }));
           
           const role = data.user.profile.role.toLowerCase();

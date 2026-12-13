@@ -189,7 +189,7 @@ export default function EditProfile() {
       <div className="text-center mb-8">
         <div className="w-24 h-24 mx-auto mb-4 rounded-full bg-gray-200 flex items-center justify-center">
           {
-            kycData.kyc.profile_picture ? <img className='rounded-full' src={kycData.kyc.profile_picture} alt="" /> :
+            kycData?.kyc?.profile_picture ? <img className='rounded-full' src={kycData.kyc.profile_picture} alt="" /> :
             <User/>
           }
         </div>

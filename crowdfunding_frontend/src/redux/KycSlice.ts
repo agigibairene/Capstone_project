@@ -3,20 +3,46 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 
 const API_URL = import.meta.env.VITE_API_URL;
 
-interface KYCResponse {
-  success: boolean;
-  message?: string;
-  kyc?: unknown;
+export interface KYCDetails {
+  id?: number;
+  full_name: string;
+  email?: string;
+  phone_number?: string;
+  role?: string;
+  date_of_birth?: string;
+  nationality?: string;
+  background?: string;
+  address?: string;
+  id_type?: string;
+  id_number?: string;
+  id_document?: string;
+  profile_picture?: string | null;
+  occupation?: string;
+  income_source?: string;
+  annual_income?: string | number;
+  purpose?: string;
+  is_verified?: boolean;
+  verification_date?: string | null;
+  created_at?: string;
+  updated_at?: string;
   [key: string]: unknown;
 }
 
-export 
-interface KYCState {
+export interface KYCResponse {
+  success: boolean;
+  message?: string;
+  role?: string | null;
+  kyc?: KYCDetails | null;
+  [key: string]: unknown;
+}
+
+export interface KYCState {
   loading: boolean;
-  fetchLoading: boolean;
+  fetchLoading?: boolean;
   error: string | null;
   success: boolean;
-  kycData: unknown;
+  kycData: KYCResponse | null;
+  role: string | null;
 }
 
 interface TokenState {
@@ -30,6 +56,7 @@ const initialState: KYCState = {
   error: null,
   success: false,
   kycData: null,
+  role: null,
 };
 
 const selectAccessToken = (state: TokenState) =>
@@ -181,7 +208,9 @@ const kycSlice = createSlice({
       .addCase(investorKYC.fulfilled, (state, action) => {
         state.loading = false;
         state.success = true;
-        state.kycData = action.payload.kyc ?? action.payload;
+        if (action.payload.kyc) {
+          state.kycData = action.payload;
+        }
       })
       .addCase(investorKYC.rejected, (state, action) => {
         state.loading = false;
@@ -198,7 +227,9 @@ const kycSlice = createSlice({
       .addCase(submitFarmerKYC.fulfilled, (state, action) => {
         state.loading = false;
         state.success = true;
-        state.kycData = action.payload.kyc ?? action.payload;
+        if (action.payload.kyc) {
+          state.kycData = action.payload;
+        }
       })
       .addCase(submitFarmerKYC.rejected, (state, action) => {
         state.loading = false;
@@ -208,19 +239,27 @@ const kycSlice = createSlice({
 
       // Fetch existing KYC details
       .addCase(fetchUserKYC.pending, (state) => {
+        state.loading = true;
         state.fetchLoading = true;
         state.error = null;
       })
       .addCase(fetchUserKYC.fulfilled, (state, action) => {
+        state.loading = false;
         state.fetchLoading = false;
-        state.kycData = action.payload.kyc ?? action.payload;
+        state.success = action.payload.success ?? true;
+        state.kycData = action.payload;
+        state.role = action.payload.role ?? action.payload.kyc?.role ?? null;
       })
       .addCase(fetchUserKYC.rejected, (state, action) => {
+        state.loading = false;
         state.fetchLoading = false;
+        state.kycData = null;
+        state.success = false;
         state.error = action.payload ?? action.error.message ?? 'Unable to fetch KYC.';
       });
   },
 });
 
 export const { resetKYCState, clearKYCError } = kycSlice.actions;
+export const kycReducer = kycSlice.reducer;
 export default kycSlice.reducer;

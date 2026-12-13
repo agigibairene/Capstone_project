@@ -35,9 +35,24 @@ vi.mock('../assets/login_img.jpg', () => ({
   default: 'bg.jpg',
 }));
 
-vi.mock('./KYC', () => ({
+vi.mock('../authForms/KYC', () => ({
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
+
+const mockLocalStorage = (() => {
+  let store: Record<string, string> = {};
+
+  return {
+    getItem: (key: string) => store[key] || null,
+    setItem: (key: string, value: string) => { store[key] = value; },
+    removeItem: (key: string) => { delete store[key]; },
+    clear: () => { store = {}; },
+  };
+})();
+
+Object.defineProperty(window, 'localStorage', {
+  value: mockLocalStorage,
+});
 
 vi.mock('react-redux', async (importOriginal) => {
   const actual = await importOriginal() as Record<string, unknown>;
@@ -69,6 +84,7 @@ const mockStore = configureStore({
   preloadedState: {
     kycReducer: {
       loading: false,
+      fetchLoading: false,
       error: null,
       success: false,
       kycData: null,
@@ -77,11 +93,9 @@ const mockStore = configureStore({
     signupReducer: {
       user: {
         id: 1,
-        username: 'johndoe',
         email: 'john@example.com',
         first_name: 'John',
         last_name: 'Doe',
-        date_joined: '2024-01-01',
         role: 'Investor' as 'Investor',
         phone_number: '123456789',
         organization: 'MyOrg',
@@ -91,7 +105,6 @@ const mockStore = configureStore({
       error: null,
       success: false,
       access: '',
-      refresh: '',
     },
   },
 });
@@ -241,7 +254,7 @@ describe('KYCInvestor', () => {
     fireEvent.change(screen.getByLabelText('Income Source'), {
       target: { value: 'salary' },
     });
-    fireEvent.change(screen.getByPlaceholderText('Annual Income (USD)'), {
+    fireEvent.change(screen.getByPlaceholderText('Annual Income (GHS)'), {
       target: { value: '50000' },
     });
     fireEvent.change(screen.getByPlaceholderText('Purpose of Account'), {

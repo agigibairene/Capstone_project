@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/prefer-as-const */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { signupUser, signupReducer, resetSignupState, logout, clearError, setUserRole, initializeAuth } from '../redux/signup_auth';
+import { signupUser, signupReducer, resetSignupState, logout, clearError, setUserRole } from '../redux/signup_auth';
 import type { AuthState } from '../redux/signup_auth';
 import { configureStore } from '@reduxjs/toolkit';
 
@@ -23,7 +23,6 @@ Object.defineProperty(window, 'localStorage', {
 const initialState: AuthState = {
   user: null,
   access: null,
-  refresh: null,
   loading: false,
   error: null,
   success: false,
@@ -115,10 +114,6 @@ describe('signupSlice', () => {
   });
 
   it('handles logout', () => {
-    localStorage.setItem('ACCESS_TOKEN', 'abc');
-    localStorage.setItem('REFRESH_TOKEN', 'xyz');
-    localStorage.setItem('role', 'Farmer');
-
     const nextState = signupReducer({
       ...initialState,
       user: {
@@ -132,12 +127,12 @@ describe('signupSlice', () => {
         investor_type: null,
       },
       access: 'abc',
-      refresh: 'xyz',
       success: true,
     }, logout());
 
     expect(nextState.user).toBeNull();
-    expect(localStorage.getItem('ACCESS_TOKEN')).toBeNull();
+    expect(nextState.access).toBeNull();
+    expect(nextState.success).toBe(false);
   });
 
   it('handles clearError', () => {
@@ -159,27 +154,6 @@ describe('signupSlice', () => {
 
     const nextState = signupReducer({ ...initialState, user }, setUserRole('Investor' as 'Investor'));
     expect(nextState.user?.role).toBe('Investor');
-    expect(localStorage.getItem('role')).toBe('Investor');
-  });
-
-  it('initializes user from token (initializeAuth)', () => {
-    const token = btoa(JSON.stringify({
-      user_id: 1,
-      email: 'test@example.com',
-      first_name: 'Test',
-      last_name: 'User',
-      phone_number: '123456',
-      organization: 'Org',
-      investor_type: 'Individual',
-      exp: Math.floor(Date.now() / 1000) + 3600,
-    }));
-
-    localStorage.setItem('ACCESS_TOKEN', `header.${token}.signature`);
-    localStorage.setItem('role', 'Investor');
-    const nextState = signupReducer(initialState, initializeAuth());
-
-    expect(nextState.user?.email).toBe('test@example.com');
-    expect(nextState.access).toContain('header.');
   });
 
   afterEach(() => {

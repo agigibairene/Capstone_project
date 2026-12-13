@@ -1,26 +1,16 @@
 /* eslint-disable @typescript-eslint/prefer-as-const */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { loginUser, logout, setAuthTokens, initializeAuth, loginReducer } from '../redux/login_auth';
+import {
+  loginUser,
+  verifyLoginOTP,
+  refreshAccessToken,
+  logout,
+  setAuthTokens,
+  clearAuthError,
+  loginReducer,
+} from '../redux/login_auth';
 import { configureStore } from '@reduxjs/toolkit';
-
-const ACCESS_TOKEN = 'ACCESS_TOKEN';
-const REFRESH_TOKEN = 'REFRESH_TOKEN';
-
-const mockLocalStorage = (() => {
-  let store: Record<string, string> = {};
-
-  return {
-    getItem: (key: string) => store[key] || null,
-    setItem: (key: string, value: string) => { store[key] = value; },
-    removeItem: (key: string) => { delete store[key]; },
-    clear: () => { store = {}; },
-  };
-})();
-
-Object.defineProperty(window, 'localStorage', {
-  value: mockLocalStorage,
-});
 
 const sampleUser = {
   id: 1,
@@ -34,35 +24,12 @@ const sampleUser = {
     role: 'Farmer' as 'Farmer',
     organization: 'world vision',
     investor_type: null,
-  }
+  },
 };
 
 describe('loginSlice', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    localStorage.clear();
-  });
-
-  it('handles successful login', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        access: 'access-token',
-        refresh: 'refresh-token',
-        user: sampleUser,
-        success: true,
-      }),
-    }));
-
-    const store = configureStore({ reducer: loginReducer });
-
-    await store.dispatch(loginUser({ email: 'test@example.com', password: 'password' }) as any);
-    const state = store.getState();
-
-    expect(state.user?.email).toBe('test@example.com');
-    expect(state.access).toBe('access-token');
-    expect(state.refresh).toBe('refresh-token');
-    expect(localStorage.getItem(ACCESS_TOKEN)).toBe('access-token');
   });
 
   it('handles login requiring OTP', async () => {
@@ -77,11 +44,36 @@ describe('loginSlice', () => {
 
     const store = configureStore({ reducer: loginReducer });
 
-    const action: any = await store.dispatch(loginUser({ email: 'otp@example.com', password: 'pass' }) as any);
+    const action: any = await store.dispatch(
+      loginUser({ email: 'otp@example.com', password: 'pass' }) as any
+    );
 
     expect(action.payload.requires_otp).toBe(true);
     expect(action.payload.username).toBe('otpuser');
-    expect(store.getState().user).toBe(null); 
+    expect(store.getState().user).toBeNull();
+    expect(store.getState().loading).toBe(false);
+  });
+
+  it('handles successful OTP verification', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        access: 'access-token',
+        user: sampleUser,
+        success: true,
+      }),
+    }));
+
+    const store = configureStore({ reducer: loginReducer });
+
+    await store.dispatch(
+      verifyLoginOTP({ username: 'testuser', otp_code: '12345' }) as any
+    );
+    const state = store.getState();
+
+    expect(state.user?.email).toBe('test@example.com');
+    expect(state.access).toBe('access-token');
+    expect(state.loading).toBe(false);
   });
 
   it('handles login failure', async () => {
@@ -94,94 +86,114 @@ describe('loginSlice', () => {
 
     const store = configureStore({ reducer: loginReducer });
 
-    await store.dispatch(loginUser({ email: 'fail@example.com', password: 'wrong' }) as any);
+    await store.dispatch(
+      loginUser({ email: 'fail@example.com', password: 'wrong' }) as any
+    );
     const state = store.getState();
 
     expect(state.error).toBe('Invalid credentials');
-    expect(state.user).toBe(null);
+    expect(state.user).toBeNull();
   });
 
-  it('logout clears state and localStorage', () => {
-    localStorage.setItem(ACCESS_TOKEN, 'token');
-    localStorage.setItem(REFRESH_TOKEN, 'refresh');
-    localStorage.setItem('role', 'Farmer');
-
-    const nextState = loginReducer({
-      user: sampleUser,
-      access: 'token',
-      refresh: 'refresh',
-      loading: false,
-      error: null
-    }, logout());
-
-    expect(nextState.user).toBeNull();
-    expect(localStorage.getItem(ACCESS_TOKEN)).toBeNull();
-    expect(localStorage.getItem('role')).toBeNull();
-  });
-
-  it('setAuthTokens updates state and localStorage', () => {
-    const nextState = loginReducer({
-      user: null,
-      access: null,
-      refresh: null,
-      loading: false,
-      error: null
-    }, setAuthTokens({
-      user: sampleUser,
-      access: 'token123',
-      refresh: 'refresh456',
+  it('handles OTP verification failure', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({
+        detail: 'Invalid OTP',
+      }),
     }));
 
+    const store = configureStore({ reducer: loginReducer });
+
+    await store.dispatch(
+      verifyLoginOTP({ username: 'testuser', otp_code: '00000' }) as any
+    );
+    const state = store.getState();
+
+    expect(state.error).toBe('Invalid OTP');
+    expect(state.user).toBeNull();
+  });
+
+  it('logout clears user, access token, and error state', () => {
+    const nextState = loginReducer(
+      {
+        user: sampleUser,
+        access: 'token',
+        loading: false,
+        error: 'previous error',
+      },
+      logout()
+    );
+
+    expect(nextState.user).toBeNull();
+    expect(nextState.access).toBeNull();
+    expect(nextState.error).toBeNull();
+  });
+
+  it('setAuthTokens updates user and access token in state', () => {
+    const nextState = loginReducer(
+      {
+        user: null,
+        access: null,
+        loading: false,
+        error: 'stale error',
+      },
+      setAuthTokens({
+        user: sampleUser,
+        access: 'token123',
+      })
+    );
+
     expect(nextState.user?.username).toBe('testuser');
-    expect(localStorage.getItem(ACCESS_TOKEN)).toBe('token123');
-    expect(localStorage.getItem('role')).toBe('Farmer');
+    expect(nextState.access).toBe('token123');
+    expect(nextState.error).toBeNull();
   });
 
-  it('initializeAuth sets user from valid token', () => {
-    const payload = {
-      user_id: 1,
-      email: 'test@example.com',
-      username: 'jwtuser',
-      first_name: 'JWT',
-      last_name: 'User',
-      date_joined: '2023-01-01',
-      phone_number: '111222333',
-      organization: 'Org',
-      investor_type: 'Individual',
-      exp: Math.floor(Date.now() / 1000) + 3600,
-    };
+  it('clearAuthError clears error', () => {
+    const nextState = loginReducer(
+      {
+        user: null,
+        access: null,
+        loading: false,
+        error: 'Some error',
+      },
+      clearAuthError()
+    );
 
-    const token = `header.${btoa(JSON.stringify(payload))}.signature`;
-    localStorage.setItem(ACCESS_TOKEN, token);
-    localStorage.setItem(REFRESH_TOKEN, 'refresh-token');
-    localStorage.setItem('role', 'Investor');
-
-    const newState = loginReducer({
-      user: null,
-      access: null,
-      refresh: null,
-      loading: false,
-      error: null
-    }, initializeAuth());
-
-    expect(newState.user?.email).toBe('test@example.com');
-    expect(newState.access).toBe(token);
+    expect(nextState.error).toBeNull();
   });
 
-  it('initializeAuth clears expired token', () => {
-    const payload = {
-      exp: Math.floor(Date.now() / 1000) - 10,
-    };
+  it('refreshAccessToken updates access token on success and clears session on failure', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        access: 'new-access-token',
+      }),
+    }));
 
-    const token = `header.${btoa(JSON.stringify(payload))}.signature`;
-    localStorage.setItem(ACCESS_TOKEN, token);
-    localStorage.setItem(REFRESH_TOKEN, 'refresh-token');
-    localStorage.setItem('role', 'Investor');
+    const store = configureStore({
+      reducer: loginReducer,
+      preloadedState: {
+        user: sampleUser,
+        access: 'old-access-token',
+        loading: false,
+        error: null,
+      },
+    });
 
-    const newState = loginReducer(undefined, initializeAuth());
+    await store.dispatch(refreshAccessToken() as any);
+    expect(store.getState().access).toBe('new-access-token');
 
-    expect(newState.user).toBeNull();
-    expect(localStorage.getItem(ACCESS_TOKEN)).toBeNull();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({
+        detail: 'Session expired',
+      }),
+    }));
+
+    await store.dispatch(refreshAccessToken() as any);
+    expect(store.getState().user).toBeNull();
+    expect(store.getState().access).toBeNull();
   });
 
   afterEach(() => {

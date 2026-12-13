@@ -1,4 +1,4 @@
-import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
 
 interface Props {
   email: string;
@@ -10,14 +10,14 @@ interface VerifyOTPProps {
   otp_code: string;
 }
 
-interface UserProfile {
+export interface UserProfile {
   phone_number: string;
   role: "Farmer" | "Investor";
   organization: string;
   investor_type: "Individual" | "Organization" | null;
 }
 
-interface User {
+export interface User {
   id: number;
   username: string;
   email: string;
@@ -27,7 +27,7 @@ interface User {
   profile: UserProfile;
 }
 
-interface AuthProps {
+export interface AuthProps {
   user: User | null;
   access: string | null;
   loading: boolean;
@@ -195,6 +195,15 @@ const loginSlice = createSlice({
   name: "login",
   initialState,
   reducers: {
+    setAuthTokens(
+      state,
+      action: PayloadAction<{ user: User; access: string }>
+    ) {
+      state.user = action.payload.user;
+      state.access = action.payload.access;
+      state.error = null;
+    },
+
     logout(state) {
       state.user = null;
       state.access = null;
@@ -259,5 +268,5 @@ const loginSlice = createSlice({
   },
 });
 
-export const { logout, clearAuthError } = loginSlice.actions;
+export const { setAuthTokens, logout, clearAuthError } = loginSlice.actions;
 export const loginReducer = loginSlice.reducer;

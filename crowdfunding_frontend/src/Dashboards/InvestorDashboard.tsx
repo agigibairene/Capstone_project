@@ -178,7 +178,7 @@ export default function InvestorDashboard() {
             setActiveItem={setActiveItem}
             full_name={userKYC.full_name}
             initial={initials}
-            role={userKYC.role}
+            role={userKYC.role ?? kycData.role ?? "Investor"}
             onCollapse={handleSidebarCollapse}
           />
         </div>
